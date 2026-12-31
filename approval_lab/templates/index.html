@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore a reproducible logistic regression benchmark of historical credit card approvals.">
+  <title>Credit Approval Lab</title>
+  <link rel="icon" href="{{ url_for('static', filename='icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='lab.css') }}">
+  <script defer src="{{ url_for('static', filename='lab.js') }}"></script>
+</head>
+<body>
+  <a class="skip" href="#workbench">Skip to the simulator</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="wordmark" href="#"><img class="mark" src="{{ url_for('static', filename='icon.png') }}" width="30" height="30" alt=""> Approval Lab</a>
+      <nav aria-label="Main">
+        <a class="active" href="#workbench">Simulator</a>
+        <a href="#evidence">Evaluation</a>
+        <a href="https://github.com/PeterThielCommits/ML-Project-3">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <p class="kicker"><span aria-hidden="true"></span> UCI Credit Approval benchmark</p>
+        <h1 id="title">Credit approval<br>under the lens.</h1>
+        <p class="lede">Explore how logistic regression scores historical applications, how its cutoff changes a decision, and which inputs move the result.</p>
+      </div>
+      <dl class="overview">
+        <div><dt>Applications</dt><dd>{{ report.data.rows }}</dd></div>
+        <div><dt>Holdout AP</dt><dd>{{ '%.3f'|format(report.holdout.tuned_logistic.average_precision) }}</dd></div>
+        <div><dt>Holdout ROC AUC</dt><dd>{{ '%.3f'|format(report.holdout.tuned_logistic.roc_auc) }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="workbench" id="workbench" aria-label="Approval simulator"
+             data-presets='{{ presets|tojson }}' data-initial='{{ initial|tojson }}'>
+      <div class="editor">
+        <div class="panel-head">
+          <h2>Application profile</h2>
+          <p>Load a fictional example or edit the anonymized inputs.</p>
+        </div>
+        <div class="presets" role="group" aria-label="Example profiles">
+          {% for name in presets %}
+          <button type="button" class="preset" data-preset="{{ name }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ name }}</button>
+          {% endfor %}
+        </div>
+        <form id="profile" method="post" action="{{ url_for('predict') }}">
+          <div class="fields">
+            {% for field in fields %}
+            <label for="{{ field }}">
+              <span>{{ field }} <small>{{ 'Number' if field in numeric else 'Category' }}</small></span>
+              {% if field in numeric %}
+              <input id="{{ field }}" name="{{ field }}" type="number" step="any" min="-1000000000" max="1000000000" placeholder="Missing">
+              {% else %}
+              <select id="{{ field }}" name="{{ field }}">
+                <option value="">Missing</option>
+                {% for code in categories[field] %}<option value="{{ code }}">{{ code }}</option>{% endfor %}
+              </select>
+              {% endif %}
+            </label>
+            {% endfor %}
+          </div>
+          <div class="form-foot">
+            <button class="primary" type="submit">Score profile</button>
+            <button class="subtle" type="button" id="clear">Clear inputs</button>
+          </div>
+          <p class="status" id="form-status" role="status"></p>
+        </form>
+      </div>
+
+      <aside class="result" aria-labelledby="result-heading">
+        <div class="panel-head">
+          <h2 id="result-heading">Model readout</h2>
+          <p>Estimated probability of historical approval.</p>
+        </div>
+        <div class="scoreline">
+          <output id="score" aria-label="Approval probability">—</output>
+          <span id="outcome" aria-live="polite" class="pill"></span>
+        </div>
+        <div class="ruler" aria-hidden="true">
+          <progress id="gauge" max="1" value="0"></progress>
+          <div class="ruler-axis"><span>0%</span><span>50%</span><span>100%</span></div>
+        </div>
+
+        <div class="cutoff">
+          <label for="cutoff">Simulated cutoff <output id="cutoff-value" for="cutoff">{{ '%.0f'|format(cutoff * 100) }}%</output></label>
+          <input id="cutoff" type="range" min="0" max="100" step="1" value="{{ (cutoff * 100)|round|int }}">
+          <button class="subtle" type="button" id="reset-cutoff">Reset to model cutoff</button>
+        </div>
+
+        <div class="factors">
+          <h3>Largest contributions</h3>
+          <p>Signed changes in log-odds on top of the model’s intercept.</p>
+          <ol id="factors"></ol>
+          <p id="imputed"></p>
+        </div>
+      </aside>
+    </section>
+
+    <p class="dataset-note"><strong>Research demo.</strong> The data hides the meaning of each field. Use fictional inputs. The model estimates historical approval and cannot establish creditworthiness.</p>
+
+    <section id="evidence" class="evidence" aria-labelledby="evidence-heading">
+      <div class="evidence-head">
+        <div><h2 id="evidence-heading">Holdout evaluation</h2><p>{{ report.data.test_rows }} applications reserved before training and threshold selection.</p></div>
+        <a href="{{ url_for('research', filename='metrics.json') }}">Download metrics</a>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Model</th><th scope="col">Average precision</th><th scope="col">ROC AUC</th><th scope="col">Brier score</th></tr></thead>
+          <tbody>
+            {% for key, label in [('prior','Class prior'),('fixed_logistic','Fixed logistic'),('tuned_logistic','Tuned logistic')] %}
+            {% set metrics = report.holdout[key] %}
+            <tr><th scope="row">{{ label }}</th><td>{{ '%.3f'|format(metrics.average_precision) }}</td><td>{{ '%.3f'|format(metrics.roc_auc) }}</td><td>{{ '%.3f'|format(metrics.brier) }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <figure>
+        <a href="{{ url_for('research', filename='evaluation.png') }}" aria-label="Open the evaluation figure at full size"><img src="{{ url_for('research', filename='evaluation.png') }}" width="1710" height="525"
+             alt="Precision–recall and ROC curves on the holdout set, followed by error cost by cutoff on development scores."></a>
+        <figcaption>The cutoff minimizes an illustrative cost of two units per false positive and one per false negative using out-of-fold development scores.</figcaption>
+      </figure>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <span>Credit Approval Lab · Research demo</span>
+    <a href="https://doi.org/10.24432/C5FS30">UCI data and attribution</a>
+  </footer>
+</body>
+</html>

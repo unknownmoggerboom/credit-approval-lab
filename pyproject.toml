@@ -1,0 +1,28 @@
+[project]
+name = "credit-approval-lab"
+version = "1.0.0"
+description = "A reproducible UCI credit approval benchmark and research simulator"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "flask>=3.1,<4",
+    "joblib>=1.4,<2",
+    "matplotlib>=3.9,<4",
+    "numpy>=2,<3",
+    "pandas>=2.2,<3",
+    "scikit-learn>=1.6,<1.9",
+    "waitress>=3,<4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3,<9", "ruff>=0.11,<1"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
